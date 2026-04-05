@@ -1,0 +1,39 @@
+services:
+  # Ollama 引擎
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - D:/OLLAMA_MODEL:/root/.ollama # 確保下載的模型不會消失
+    ports:
+      - "11434:11434"
+    healthcheck:
+      test: [ "CMD", "ollama", "list" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI 業務邏輯
+  api:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  # Gradio UI
+  ui:
+    build: .
+    command: [ "python", "ui/app.py" ]
+    ports:
+      - "7860:7860"
+    environment:
+      - API_URL=http://api:8080
+    depends_on:
+      - api
